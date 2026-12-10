@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мои записи — Маргарита Полушкина</title>
+  <meta name="description" content="Ваши записи к стилисту Маргарите Полушкиной: просмотр и отмена по личному коду.">
+  <link rel="icon" href="assets/avatar.jpg">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="my">
+
+  <main>
+    <section class="section">
+      <div class="container">
+        <h1 class="section-title">Мои записи</h1>
+        <p class="section-sub">Здесь видны только ваши брони. Введите код отмены из шести символов — он выдаётся после оформления записи. Отмена освобождает время сразу для всех.</p>
+
+        <div class="card" style="max-width:640px">
+          <h3 style="margin-top:0">Ввести код отмены</h3>
+          <div class="cancel-code-row">
+            <input id="codeInput" type="text" placeholder="Например, K7M2XR" maxlength="6" autocomplete="off">
+            <button class="btn" id="codeBtn" type="button">Показать записи</button>
+          </div>
+          <div class="form-status" id="codeStatus"></div>
+        </div>
+
+        <div class="card my-bookings-card" id="resultCard" style="display:none">
+          <h3 id="resultTitle" style="margin-top:0"></h3>
+          <div id="myBookingsList"></div>
+          <div class="form-status" id="cancelStatus"></div>
+        </div>
+
+        <div class="card" style="max-width:640px;margin-top:18px">
+          <p style="margin:0;color:var(--muted);font-size:14px">
+            Потеряли код? Напишите Маргарите в
+            <a data-telegram-link href="#">Telegram</a> или позвоните:
+            <a data-phone-link href="#">+7 918 229 13 33</a> — она отменит запись вручную.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var S = window.RITA_STORE;
+      var input = document.getElementById('codeInput');
+      var btn = document.getElementById('codeBtn');
+      var status = document.getElementById('codeStatus');
+      var resultCard = document.getElementById('resultCard');
+      var resultTitle = document.getElementById('resultTitle');
+      var list = document.getElementById('myBookingsList');
+      var cancelStatus = document.getElementById('cancelStatus');
+      var currentCode = '';
+
+      function fmtDate(iso) {
+        try {
+          return new Date(iso + 'T00:00:00').toLocaleDateString('ru-RU', {
+            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+          });
+        } catch (e) { return iso; }
+      }
+
+      function renderBookings(code) {
+        return S.loadData(true).then(function (d) {
+          var mine = d.bookings.filter(function (b) {
+            return b.cancelCode && b.cancelCode.toUpperCase() === code.toUpperCase();
+          });
+          resultCard.style.display = '';
+          if (!mine.length) {
+            resultTitle.textContent = 'Записей по этому коду нет';
+            list.innerHTML = '<p style="color:var(--muted);margin:0">Проверьте код — символы вводятся без пробелов. Если вы ещё не записывались, выберите время на странице записи.</p>';
+            return;
+          }
+          mine.sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
+          resultTitle.textContent = 'Ваши записи';
+          list.innerHTML = '';
+          mine.forEach(function (b) {
+            var row = document.createElement('div');
+            row.className = 'my-booking';
+
+            var info = document.createElement('div');
+            var t = document.createElement('b');
+            t.textContent = fmtDate(b.date) + ', ' + b.time;
+            info.appendChild(t);
+            var sub = document.createElement('span');
+            sub.textContent = b.service + ' · код ' + b.cancelCode;
+            info.appendChild(sub);
+            row.appendChild(info);
+
+            var right = document.createElement('div');
+            right.style.display = 'flex';
+            right.style.alignItems = 'center';
+            right.style.gap = '10px';
+
+            if (b.status === 'cancelled') {
+              var badge = document.createElement('span');
+              badge.className = 'badge';
+              badge.textContent = 'отменена';
+              right.appendChild(badge);
+            } else {
+              var cb = document.createElement('button');
+              cb.className = 'btn btn-sm btn-outline';
+              cb.textContent = 'Отменить';
+              cb.addEventListener('click', function () {
+                if (!confirm('Отменить запись на ' + fmtDate(b.date) + ', ' + b.time + '?')) return;
+                cb.disabled = true;
+                cancelStatus.className = 'form-status';
+                cancelStatus.textContent = 'Отменяю…';
+                S.cancelByCode(currentCode)
+                  .then(function () {
+                    cancelStatus.textContent = 'Готово! Время ' + b.time + ' снова свободно для всех.';
+                    cancelStatus.classList.add('ok');
+                    return renderBookings(currentCode);
+                  })
+                  .catch(function (err) {
+                    cb.disabled = false;
+                    cancelStatus.textContent = (err && err.code === 'ALREADY_CANCELLED')
+                      ? 'Эта запись уже отменена.'
+                      : 'Не удалось отменить. Проверьте интернет и попробуйте ещё раз.';
+                    cancelStatus.classList.add('err');
+                  });
+              });
+              right.appendChild(cb);
+            }
+            row.appendChild(right);
+            list.appendChild(row);
+          });
+        });
+      }
+
+      function lookup() {
+        var code = input.value.trim().toUpperCase();
+        status.className = 'form-status';
+        if (code.length < 4) {
+          status.textContent = 'Введите код из шести символов (он был выдан после записи).';
+          status.classList.add('err');
+          return;
+        }
+        btn.disabled = true;
+        status.textContent = 'Ищу записи…';
+        renderBookings(code)
+          .then(function () {
+            currentCode = code;
+            status.textContent = '';
+            try { localStorage.setItem('rita_my_code', code); } catch (e) { /* ignore */ }
+          })
+          .catch(function () {
+            status.textContent = 'Не удалось загрузить записи. Проверьте интернет и попробуйте ещё раз.';
+            status.classList.add('err');
+          })
+          .finally(function () { btn.disabled = false; });
+      }
+
+      btn.addEventListener('click', lookup);
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') lookup(); });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        var saved = '';
+        try { saved = localStorage.getItem('rita_my_code') || ''; } catch (e) { /* ignore */ }
+        if (saved) {
+          input.value = saved;
+          lookup();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
