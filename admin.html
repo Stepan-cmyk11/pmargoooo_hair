@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Записи (для Маргариты)</title>
+  <link rel="icon" href="assets/avatar.jpg">
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .admin-wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn {
+      border: 2px solid rgba(45,42,38,.12);
+      background: #fff;
+      border-radius: 999px;
+      padding: 8px 18px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .day-block { margin-bottom: 22px; }
+    .day-title { font-size: 18px; margin: 0 0 10px; }
+  </style>
+</head>
+<body data-page="admin">
+
+  <main class="section">
+    <div class="admin-wrap">
+      <h1 class="section-title">Мои записи</h1>
+      <p class="section-sub">Все онлайн-записи с сайта. Отмена брони снова открывает слот для клиентов.</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-filter="all" type="button">Все</button>
+        <button class="tab-btn" data-filter="confirmed" type="button">Активные</button>
+        <button class="tab-btn" data-filter="cancelled" type="button">Отменённые</button>
+        <button class="btn btn-sm" id="refreshBtn" type="button" style="margin-left:auto">Обновить</button>
+      </div>
+
+      <div id="adminList"><div class="card">Загружаю записи…</div></div>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      var filter = 'all';
+
+      function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+      function humanDate(iso) {
+        try {
+          return new Date(iso + 'T00:00:00').toLocaleDateString('ru-RU', {
+            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+          });
+        } catch (e) { return iso; }
+      }
+
+      function humanCreated(iso) {
+        try {
+          return new Date(iso).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        } catch (e) { return ''; }
+      }
+
+      function render(d) {
+        var box = document.getElementById('adminList');
+        var list = d.bookings.slice().sort(function (a, b) {
+          return (a.date + a.time).localeCompare(b.date + b.time);
+        });
+
+        if (filter !== 'all') {
+          list = list.filter(function (b) { return b.status === filter; });
+        }
+
+        if (!list.length) {
+          box.innerHTML = '<div class="card">Записей пока нет.</div>';
+          return;
+        }
+
+        box.innerHTML = '';
+        var byDate = {};
+        list.forEach(function (b) {
+          (byDate[b.date] = byDate[b.date] || []).push(b);
+        });
+
+        Object.keys(byDate).sort().forEach(function (date) {
+          var block = document.createElement('div');
+          block.className = 'day-block';
+          var title = document.createElement('h2');
+          title.className = 'day-title';
+          title.textContent = humanDate(date);
+          block.appendChild(title);
+
+          var table = document.createElement('table');
+          table.className = 'admin-table';
+          table.innerHTML = '<thead><tr><th>Время</th><th>Клиент</th><th>Телефон</th><th>Услуга</th><th>Комментарий</th><th>Статус</th><th></th></tr></thead>';
+          var tbody = document.createElement('tbody');
+
+          byDate[date].forEach(function (b) {
+            var tr = document.createElement('tr');
+            if (b.status === 'cancelled') tr.style.opacity = '.55';
+
+            function td(text) {
+              var c = document.createElement('td');
+              c.textContent = text || '';
+              return c;
+            }
+
+            tr.appendChild(td(b.time));
+            tr.appendChild(td(b.name));
+            tr.appendChild(td(b.phone));
+            tr.appendChild(td(b.service));
+            tr.appendChild(td(b.comment));
+
+            var st = document.createElement('td');
+            var badge = document.createElement('span');
+            badge.className = 'badge';
+            badge.textContent = b.status === 'cancelled' ? 'отменена' : 'активна';
+            st.appendChild(badge);
+            tr.appendChild(st);
+
+            var act = document.createElement('td');
+            if (b.status !== 'cancelled') {
+              var cancelBtn = document.createElement('button');
+              cancelBtn.className = 'btn btn-sm btn-outline';
+              cancelBtn.textContent = 'Отменить';
+              cancelBtn.addEventListener('click', function () {
+                if (!confirm('Отменить запись ' + b.name + ' на ' + b.date + ' ' + b.time + '?')) return;
+                cancelBtn.disabled = true;
+                window.RITA_STORE.cancelBooking(b.id).then(load).catch(function () { cancelBtn.disabled = false; });
+              });
+              act.appendChild(cancelBtn);
+            }
+            tr.appendChild(act);
+            tbody.appendChild(tr);
+          });
+
+          table.appendChild(tbody);
+          block.appendChild(table);
+          box.appendChild(block);
+        });
+      }
+
+      function load() {
+        return window.RITA_STORE.loadData(true).then(render).catch(function () {
+          document.getElementById('adminList').innerHTML = '<div class="card">Ошибка загрузки. Проверьте интернет.</div>';
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.tab-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.remove('active'); });
+            b.classList.add('active');
+            filter = b.getAttribute('data-filter');
+            load();
+          });
+        });
+        document.getElementById('refreshBtn').addEventListener('click', load);
+        load();
+        setInterval(load, 60000);
+      });
+    })();
+  </script>
+</body>
+</html>
