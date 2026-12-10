@@ -8,7 +8,7 @@ window.SITE_CONFIG = {
   phone: '+7 918 229 13 33',
   phoneHref: 'tel:+79182291333',
   telegram: 'rita26p',
-  instagramUrl: 'https://www.instagram.com/pmargoooo_hair?evlk=MTg3NjA4anp2aW11cw==',
+  instagramUrl: 'https://www.instagram.com/pmargoooo_hair/',
   /* Хранилище записей: текстовая запись textdb.dev (GET читает, POST перезаписывает целиком) */
   apiUrl: 'https://textdb.dev/api/data/6a3ec440-381d-4218-9497-443ce24ea49e',
   /* Уведомления Маргарите */
