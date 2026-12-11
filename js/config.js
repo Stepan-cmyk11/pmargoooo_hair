@@ -13,7 +13,7 @@ window.SITE_CONFIG = {
   apiUrl: 'https://textdb.dev/api/data/6a3ec440-381d-4218-9497-443ce24ea49e',
   /* Уведомления Маргарите */
   telegramBotToken: '8838031265:AAH4YefWtbNkfnv1WQPu2l8wjMFCN8CpDpY',
-  telegramChatId: '@rita26p',
+  telegramChatId: 685295600,
   /* Запасные уведомления: установить приложение ntfy и подписаться на топик */
   ntfyTopic: 'rita-hair-9412',
   services: [
