@@ -827,6 +827,48 @@ h1, h2, h3, .day-title { font-family: var(--font-display); font-weight: 600; let
   color: var(--accent-dark);
 }
 
+/* ---------- Place (О месте) ---------- */
+.place-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  max-width: 980px;
+}
+
+.place-card {
+  margin: 0;
+  position: relative;
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid rgba(240, 234, 221, .12);
+  box-shadow: var(--shadow-lg);
+  background: var(--dark-2);
+}
+
+.place-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: cover;
+  transition: transform .35s;
+}
+
+.place-card:hover img { transform: scale(1.04); }
+
+.place-card figcaption {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(36, 31, 23, .78);
+  border: 1px solid rgba(202, 163, 107, .45);
+  color: var(--accent);
+  font-family: 'Playfair Display', serif;
+  font-size: 15px;
+  letter-spacing: .08em;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .hero-grid, .booking-grid { grid-template-columns: 1fr; }
