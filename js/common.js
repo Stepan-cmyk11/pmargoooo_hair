@@ -60,6 +60,7 @@
       { id: 'home', href: 'index.html', label: 'Главная' },
       { id: 'booking', href: 'booking.html', label: 'Запись' },
       { id: 'reviews', href: 'index.html#reviews', label: 'Отзывы' },
+      { id: 'place', href: 'index.html#place', label: 'О месте' },
       { id: 'contacts', href: 'index.html#contacts', label: 'Контакты' }
     ];
 
