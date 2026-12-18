@@ -255,6 +255,11 @@
     return attemptSend(ntfyRun(text), null);
   }
 
+  function tgSendRaw(text) {
+    if (!C.telegramBotToken || !C.telegramChatId) return Promise.resolve(false);
+    return attemptSend(telegramRun(text), function () { return false; });
+  }
+
   function queueNotify(text) {
     try {
       var q = JSON.parse(localStorage.getItem(NOTIFY_QUEUE_KEY) || '[]');
@@ -279,7 +284,7 @@
     try { q = JSON.parse(localStorage.getItem(NOTIFY_QUEUE_KEY) || '[]'); } catch (e) { q = []; }
     if (!Array.isArray(q) || !q.length) return Promise.resolve(false);
     var item = q[0];
-    return sendTelegram(item.text).then(function (ok) {
+    return tgSendRaw(item.text).then(function (ok) {
       if (!ok) return false;
       queueRemove(item.id);
       return flushQueue();
