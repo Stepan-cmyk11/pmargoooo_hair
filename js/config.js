@@ -14,6 +14,7 @@ window.SITE_CONFIG = {
   /* Уведомления Маргарите */
   telegramBotToken: '8838031265:AAH4YefWtbNkfnv1WQPu2l8wjMFCN8CpDpY',
   telegramChatId: 685295600,
+  telegramApiHosts: ['api.telegram.org'],
   /* Запасные уведомления: установить приложение ntfy и подписаться на топик */
   ntfyTopic: 'rita-hair-9412',
   services: [
