@@ -12,7 +12,7 @@ window.SITE_CONFIG = {
   /* Хранилище записей: текстовая запись textdb.dev (GET читает, POST перезаписывает целиком) */
   apiUrl: 'https://textdb.dev/api/data/6a3ec440-381d-4218-9497-443ce24ea49e',
   /* Уведомления Маргарите */
-  telegramBotToken: '8838031265:AAH4YefWtbNkfnv1WQPu2l8wjMFCN8CpDpY',
+  telegramBotToken: '8838031265:AAEMRaXCA-0CoBJm7GpbtAQ94ePslDyLp5s',
   telegramChatId: 685295600,
   telegramApiHosts: ['api.telegram.org'],
   /* Запасные уведомления: установить приложение ntfy и подписаться на топик */
