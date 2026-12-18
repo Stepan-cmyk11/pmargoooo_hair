@@ -165,30 +165,133 @@
   }
 
   /* ---------- Уведомления Маргарите ---------- */
-  function notify(text) {
-    var jobs = [];
+  var NOTIFY_QUEUE_KEY = 'rita_notify_queue';
+  var NOTIFY_MAX_QUEUE = 30;
+  var SEND_ATTEMPTS = 3;
+  var TG_HOSTS = (C.telegramApiHosts && C.telegramApiHosts.length) ? C.telegramApiHosts : ['api.telegram.org'];
 
-    /* 1. Telegram-бот (если вставлен токен) */
-    if (C.telegramBotToken) {
-      jobs.push(fetch('https://api.telegram.org/bot' + C.telegramBotToken + '/sendMessage', {
+  function delay(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function post(url, opts, timeoutMs) {
+    if (typeof AbortController === 'undefined') return fetch(url, opts);
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, timeoutMs || 15000);
+    opts.signal = ctl.signal;
+    return fetch(url, opts).then(
+      function (res) { clearTimeout(timer); return res; },
+      function (err) { clearTimeout(timer); throw err; }
+    );
+  }
+
+  function logWarn(msg) {
+    try { console.warn('[notify] ' + msg); } catch (e) { }
+  }
+
+  function attemptSend(run, onFail) {
+    function step(attempt, hostIdx) {
+      return run(hostIdx).catch(function (err) {
+        if (attempt >= SEND_ATTEMPTS) {
+          logWarn(err && err.message ? err.message : String(err));
+          return onFail ? onFail() : false;
+        }
+        return delay(600 * attempt + 400).then(function () {
+          return step(attempt + 1, hostIdx + 1);
+        });
+      });
+    }
+    return step(1, 0);
+  }
+
+  function telegramRun(text) {
+    var round = 0;
+    return function () {
+      var host = TG_HOSTS[round % TG_HOSTS.length];
+      round++;
+      return post('https://' + host + '/bot' + C.telegramBotToken + '/sendMessage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ chat_id: C.telegramChatId, text: text })
-      }).catch(function () { return null; }));
-    }
+      }, 15000).then(function (res) {
+        if (!res.ok) throw new Error('telegram HTTP ' + res.status + ' via ' + host);
+        return res.json();
+      }).then(function (data) {
+        if (!data || data.ok !== true) throw new Error('telegram api error via ' + host);
+        return true;
+      });
+    };
+  }
 
-    /* 2. Запасной канал ntfy (приложение ntfy, топик из конфига) */
-    jobs.push(fetch('https://ntfy.sh/' + C.ntfyTopic, {
-      method: 'POST',
-      headers: {
-        'Title': 'Новая запись на сайте',
-        'Priority': 'high',
-        'Tags': 'scissors'
-      },
-      body: text
-    }).catch(function () { return null; }));
+  function ntfyRun(text) {
+    return function () {
+      return post('https://ntfy.sh/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: C.ntfyTopic,
+          title: 'Новая запись на сайте',
+          message: text,
+          priority: 'high',
+          tags: ['scissors']
+        })
+      }, 12000).then(function (res) {
+        if (!res.ok) throw new Error('ntfy HTTP ' + res.status);
+        return true;
+      });
+    };
+  }
 
-    return Promise.all(jobs);
+  function sendTelegram(text) {
+    if (!C.telegramBotToken || !C.telegramChatId) return Promise.resolve(false);
+    return attemptSend(telegramRun(text), function () {
+      queueNotify(text);
+      return false;
+    });
+  }
+
+  function sendNtfy(text) {
+    if (!C.ntfyTopic) return Promise.resolve(false);
+    return attemptSend(ntfyRun(text), null);
+  }
+
+  function queueNotify(text) {
+    try {
+      var q = JSON.parse(localStorage.getItem(NOTIFY_QUEUE_KEY) || '[]');
+      if (!Array.isArray(q)) q = [];
+      q.push({ id: 'q' + Date.now() + Math.floor(Math.random() * 100000), text: text, ts: Date.now() });
+      while (q.length > NOTIFY_MAX_QUEUE) q.shift();
+      localStorage.setItem(NOTIFY_QUEUE_KEY, JSON.stringify(q));
+    } catch (e) { }
+  }
+
+  function queueRemove(id) {
+    try {
+      var q = JSON.parse(localStorage.getItem(NOTIFY_QUEUE_KEY) || '[]');
+      var kept = [];
+      for (var i = 0; i < q.length; i++) if (q[i].id !== id) kept.push(q[i]);
+      localStorage.setItem(NOTIFY_QUEUE_KEY, JSON.stringify(kept));
+    } catch (e) { }
+  }
+
+  function flushQueue() {
+    var q;
+    try { q = JSON.parse(localStorage.getItem(NOTIFY_QUEUE_KEY) || '[]'); } catch (e) { q = []; }
+    if (!Array.isArray(q) || !q.length) return Promise.resolve(false);
+    var item = q[0];
+    return sendTelegram(item.text).then(function (ok) {
+      if (!ok) return false;
+      queueRemove(item.id);
+      return flushQueue();
+    });
+  }
+
+  function notify(text) {
+    return Promise.all([sendTelegram(text), sendNtfy(text)]);
+  }
+
+  if (C.telegramBotToken) {
+    setTimeout(function () { flushQueue(); }, 3000);
   }
 
   window.RITA_STORE = {
